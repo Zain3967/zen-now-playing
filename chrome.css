@@ -1,0 +1,594 @@
+/*
+ * Sidebar media player, taken from Zia (https://github.com/z1n-k/zia)
+ *
+ * MIT License
+ *
+ * Copyright (c) 2026 z1nk
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+/* Tweak the look here */
+#zen-media-controls-toolbar {
+  --zia-spring: cubic-bezier(0.3, 1.4, 0.5, 1);
+  --zia-spring-time: 0.42s;
+  --zia-squircle: superellipse(1.93);
+  --zia-squircle-grow: 1.5;
+  --zia-media-card-base: var(--zen-sidebar-notification-bg);
+  --zia-media-bg: var(--zen-sidebar-notification-bg);
+  --zia-media-card-height: 64px;
+  --zia-media-card-height-open: 124px;
+  --zia-media-radius: 12.5px;
+  --zia-media-ring-size: 46px;
+  --zia-media-art-size: 38px;
+  --zia-tab-weight: 400;
+  --zia-folder-weight: 500;
+  --zia-glass-edge: inset 0 1px 0.5px -0.5px rgba(255, 255, 255, 0.29),
+    inset 0 -1px 0.5px -0.5px rgba(255, 255, 255, 0.27),
+    inset 0 3px 2px -2px rgba(255, 255, 255, 0.11),
+    inset 0 -3px 2px -2px rgba(255, 255, 255, 0.085),
+    -0.5px 0 0.5px rgba(0, 0, 0, 0.5),
+    0.5px 0 0.5px rgba(0, 0, 0, 0.5),
+    0 0 0.5px 0.25px rgba(0, 0, 0, 0.25);
+}
+
+@supports not (corner-shape: round) {
+  #zen-media-controls-toolbar {
+    --zia-squircle-grow: 1;
+  }
+}
+
+/* Zen's floating music notes */
+.zen-media-notes {
+  display: none !important;
+}
+
+#zen-media-controls-toolbar {
+  --zia-media-ease: var(--zen-media-stack-easing, cubic-bezier(0.25, 1, 0.5, 1));
+
+  /* Zia's squircle, as its other cards (the card, its glow, the stack) */
+  border-radius: calc(var(--zia-media-radius) * var(--zia-squircle-grow)) !important;
+  corner-shape: var(--zia-squircle) !important;
+
+  .zen-media-card::before,
+  .zen-media-card::after {
+    border-radius: inherit !important;
+    corner-shape: var(--zia-squircle) !important;
+  }
+
+  .zen-media-card {
+    --zia-media-glow-a: rgb(90, 185, 245);
+    --zia-media-glow-b: rgb(123, 77, 255);
+    --zen-sidebar-notification-bg: inherit;
+
+    /* see-through, a shade of whatever's under it (the space's colour, its
+       grain), as the selected tab is */
+    background-color: var(--zia-media-bg) !important;
+    background-image: none !important;
+    isolation: isolate;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(170px 110px at 16px 6px, color-mix(in srgb, var(--zia-media-glow-a) 32%, transparent), transparent 72%),
+        radial-gradient(220px 120px at 60% -40px, color-mix(in srgb, var(--zia-media-glow-b) 16%, transparent), transparent 75%);
+      opacity: 0;
+      transition: opacity 0.3s var(--zia-media-ease);
+    }
+
+    &:hover::before {
+      opacity: 1;
+    }
+    border-radius: calc(var(--zia-media-radius) * var(--zia-squircle-grow)) !important;
+    corner-shape: var(--zia-squircle) !important;
+    outline: none !important;
+    box-shadow: var(--zia-media-edge, var(--zia-glass-edge)) !important;
+    padding: 9px 10px !important;
+
+    box-sizing: border-box !important;
+    height: var(--zia-media-card-height) !important;
+    transition:
+      transform var(--zia-spring-time) var(--zia-spring),
+      opacity 0.3s var(--zia-media-ease),
+      filter 0.3s var(--zia-media-ease),
+      height var(--zia-spring-time) var(--zia-spring),
+      background-color 0.3s var(--zia-media-ease) !important;
+
+    &[zen-reindexing] {
+      transition: none !important;
+    }
+
+    &[zia-glow-pending] {
+      --zia-media-glow-a: transparent;
+      --zia-media-glow-b: transparent;
+    }
+  }
+
+  .zen-media-main-vbox {
+    height: 100% !important;
+    align-content: center;
+    display: grid !important;
+
+    grid-template-columns: var(--zia-media-ring-size) minmax(0, 1fr) auto auto auto auto auto;
+    grid-template-rows: auto auto auto;
+    column-gap: 0;
+    row-gap: 0;
+    align-items: center;
+  }
+
+  .zen-media-main-vbox > vbox,
+  .zen-media-info-container,
+  .zen-media-buttons-hbox,
+  .zen-media-controls-hbox,
+  .zen-media-playback-buttons {
+    display: contents !important;
+  }
+
+  .zen-media-focus-button {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center !important;
+    position: relative;
+    width: var(--zia-media-ring-size) !important;
+    height: var(--zia-media-ring-size) !important;
+    min-width: var(--zia-media-ring-size) !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    justify-content: center !important;
+    align-items: center !important;
+    background: transparent !important;
+
+    & > .toolbarbutton-icon,
+    & image {
+      width: var(--zia-media-art-size) !important;
+      height: var(--zia-media-art-size) !important;
+      min-width: var(--zia-media-art-size) !important;
+      min-height: var(--zia-media-art-size) !important;
+      padding: 0 !important;
+      border-radius: calc(7px * var(--zia-squircle-grow)) !important;
+      corner-shape: var(--zia-squircle) !important;
+      transition: opacity 0.2s ease, filter 0.2s ease;
+    }
+
+    & > .zia-ring {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    & .zia-ring-track {
+      stroke: color-mix(in srgb, currentColor 14%, transparent);
+    }
+
+    & .zia-ring-fill {
+      transition: stroke-dasharray 0.9s linear, opacity 0.2s ease;
+    }
+
+    &:not([zia-art])[zia-favicon] > .toolbarbutton-icon,
+    &:not([zia-art])[zia-favicon] image {
+      list-style-image: none !important;
+      background:
+        var(--zia-media-favicon, none) center / 50% no-repeat,
+        var(--zia-favicon-tint, rgb(44, 44, 46)) !important;
+      transition: background-color 0.3s ease, opacity 0.2s ease, filter 0.2s ease;
+    }
+
+    &:not([zia-art])[zia-initial]::before {
+      content: attr(zia-initial);
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1;
+      color: color-mix(in srgb, currentColor 85%, transparent);
+      font-size: 16px;
+      font-weight: 600;
+      pointer-events: none;
+    }
+
+    &[zia-art] > .toolbarbutton-icon,
+    &[zia-art] image {
+      list-style-image: none !important;
+      background: var(--zia-media-art) center / cover no-repeat !important;
+    }
+
+    &::after {
+      display: none !important;
+    }
+  }
+
+  /* on Windows the picture came through square: clipped, as near the squircle as a clip goes */
+  @media (-moz-platform: windows) {
+    .zen-media-focus-button :is(.toolbarbutton-icon, image) {
+      clip-path: inset(0 round calc(7px * var(--zia-squircle-grow) * 0.8));
+    }
+  }
+
+  /* Live (or with no position to show): the ring whole, in the picture's colours, rather than
+     none: with no progress, a channel's picture (Kick, Twitch, a YouTube live) had only the
+     grey track round it */
+  .zen-media-card:is([media-position-hidden], [zia-live]) .zia-ring-fill {
+    stroke-dasharray: 100 100 !important;
+    stroke-opacity: 1 !important;
+  }
+
+  .zen-media-card:not(.playing) .zen-media-focus-button :is(image, .toolbarbutton-icon) {
+    opacity: 0.75;
+    filter: saturate(0.75);
+  }
+
+  .zen-media-info-vbox {
+    grid-column: 2 / 7;
+    grid-row: 1;
+    min-width: 0;
+    /* its whole area, up to the sound bars (Zen sizes it 26px short of it, and long titles
+       were cut off with room to spare: #639) */
+    width: auto !important;
+    justify-self: stretch;
+    padding-inline: 8px 4px;
+    justify-content: center;
+    gap: 2px;
+
+    &::before {
+      display: none !important;
+    }
+
+    & label {
+      min-height: 0 !important;
+      height: auto !important;
+      line-height: 1.25;
+    }
+  }
+
+  .zen-media-title {
+    color: currentColor !important;
+    font-weight: var(--zia-folder-weight) !important;
+    font-size: 1.08em !important;
+  }
+
+  .zen-media-artist {
+    color: color-mix(in srgb, currentColor 65%, transparent) !important;
+    opacity: 1 !important;
+    font-weight: var(--zia-tab-weight) !important;
+    font-size: 0.95em !important;
+  }
+
+  .zen-media-progress-hbox {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: flex !important;
+    align-items: center !important;
+    gap: 0;
+
+    height: 0 !important;
+    max-height: none !important;
+    opacity: 0 !important;
+    overflow: hidden !important;
+    transform: none !important;
+    padding: 0 2px !important;
+    margin: 0 !important;
+    pointer-events: none !important;
+    transition:
+      height var(--zia-spring-time) var(--zia-spring),
+      margin var(--zia-spring-time) var(--zia-spring),
+      opacity 0.25s var(--zia-media-ease) !important;
+  }
+
+  .zen-media-card[media-sharing] .zen-media-progress-hbox {
+    display: none !important;
+  }
+
+  .zen-media-card:is([media-position-hidden], [zia-live]):not([media-sharing]) .zen-media-progress-hbox {
+    & > * {
+      display: none !important;
+    }
+
+    &::before {
+      content: "LIVE";
+      flex: 1;
+      height: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: color-mix(in srgb, currentColor 60%, transparent);
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+
+      background:
+        linear-gradient(
+          to right,
+          color-mix(in srgb, currentColor 20%, transparent) calc(50% - 34px),
+          transparent calc(50% - 18px),
+          transparent calc(50% + 18px),
+          color-mix(in srgb, currentColor 20%, transparent) calc(50% + 34px)
+        ) center / 100% 4px no-repeat;
+    }
+  }
+
+  .zen-media-current-time,
+  .zen-media-duration {
+    max-width: 0;
+    opacity: 0;
+    overflow: hidden;
+    color: color-mix(in srgb, currentColor 65%, transparent) !important;
+    font-size: 10px !important;
+    margin: 0 !important;
+    transition:
+      max-width 0.3s var(--zia-media-ease),
+      opacity 0.3s var(--zia-media-ease),
+      margin 0.3s var(--zia-media-ease) !important;
+  }
+
+  /* seekbar: a pill that thickens as you reach for it, no thumb (macOS Now Playing) */
+  .zen-media-progress-bar {
+    --progress-height: 4px;
+    flex: 1;
+    height: var(--progress-height) !important;
+    margin: 0 !important;
+    border-radius: 999px !important;
+    background-color: transparent !important;
+    transition: height 0.2s var(--zia-media-ease) !important;
+
+    &:hover {
+      --progress-height: 7px;
+    }
+
+    &::-moz-range-track {
+      background: var(--zen-colors-secondary, rgba(128, 128, 128, 0.3)) !important;
+      border-radius: 999px !important;
+      height: var(--progress-height) !important;
+    }
+
+    &::-moz-range-progress {
+      background: var(--zen-primary-color) !important;
+      border-radius: 999px !important;
+      box-shadow: none !important;
+      height: var(--progress-height) !important;
+    }
+
+    &::-moz-range-thumb {
+      width: 0 !important;
+      height: 0 !important;
+      border: none !important;
+      background: transparent !important;
+      transform: none !important;
+    }
+  }
+
+  /* the sound bars stay at the title's end. Previous, play/pause and next sit in the middle
+     of the card, picture-in-picture at its start and close at its end (Discord, 29 Nov: they
+     were all at the end, play off centre). The three share the row's whole width, each
+     centred and set off by its margins, so play/pause is the card's centre. On a narrow card the
+     five buttons share the row evenly instead, so previous and next don't run into
+     picture-in-picture and close (#634); the margins' percentages are of the row's width */
+  .zen-media-mute-button { grid-column: 7; grid-row: 1; }
+  .zen-media-card {
+    --zia-media-transport-step: min(44px, 25% - 7px);
+  }
+  .zen-media-previoustrack-button,
+  .zen-media-playpause-button,
+  .zen-media-nexttrack-button {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-self: center;
+  }
+  .zen-media-card .zen-media-previoustrack-button.toolbarbutton-1 {
+    margin-inline-end: calc(2 * var(--zia-media-transport-step)) !important;
+  }
+  .zen-media-card .zen-media-nexttrack-button.toolbarbutton-1 {
+    margin-inline-start: calc(2 * var(--zia-media-transport-step)) !important;
+  }
+  /* Zen hides it unless the page has exactly one video; it picks the main video anyway */
+  .zen-media-pip-button { grid-column: 1; grid-row: 3; display: flex !important; }
+  .zen-media-close-button { grid-column: 7; grid-row: 3; }
+  /* (over .toolbarbutton-1's centring below, which left picture-in-picture 9px in) */
+  .zen-media-card .zen-media-pip-button.toolbarbutton-1 { justify-self: start; }
+  .zen-media-card .zen-media-close-button.toolbarbutton-1 { justify-self: end; }
+
+  :is(.zen-media-playpause-button, .zen-media-previoustrack-button, .zen-media-nexttrack-button, .zen-media-pip-button, .zen-media-close-button) {
+    max-height: 0 !important;
+    opacity: 0 !important;
+    overflow: hidden !important;
+    translate: 0 6px;
+    margin-top: 0 !important;
+    pointer-events: none;
+    transition:
+      max-height var(--zia-spring-time) var(--zia-spring),
+      opacity 0.3s var(--zia-media-ease),
+      translate var(--zia-spring-time) var(--zia-spring),
+      margin var(--zia-spring-time) var(--zia-spring) !important;
+  }
+
+  .zen-media-card:not([muted]) .zen-media-mute-button {
+    list-style-image: var(--zia-sound-still, url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2016%2016%22%20fill%3D%22context-fill%22%3E%3Crect%20x%3D%221.6%22%20y%3D%224.5%22%20width%3D%222%22%20height%3D%227%22%20rx%3D%221%22/%3E%3Crect%20x%3D%225.2%22%20y%3D%222.5%22%20width%3D%222%22%20height%3D%2211%22%20rx%3D%221%22/%3E%3Crect%20x%3D%228.8%22%20y%3D%223.5%22%20width%3D%222%22%20height%3D%229%22%20rx%3D%221%22/%3E%3Crect%20x%3D%2212.4%22%20y%3D%225.25%22%20width%3D%222%22%20height%3D%225.5%22%20rx%3D%221%22/%3E%3C/svg%3E")) !important;
+  }
+
+  .zen-media-card.playing:not([muted]) .zen-media-mute-button {
+    list-style-image: var(--zia-sound-wave, url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2016%2016%22%20fill%3D%22context-fill%22%3E%3Cstyle%3E%0A%20%20%20%20rect%20%7B%20transform-box%3A%20fill-box%3B%20transform-origin%3A%20center%3B%20animation%3A%20zia-bar%200.6s%20ease-in-out%20infinite%20alternate%3B%20%7D%0A%20%20%20%20.b1%20%7B%20animation-duration%3A%200.55s%3B%20animation-delay%3A%20-0.2s%3B%20%7D%0A%20%20%20%20.b2%20%7B%20animation-duration%3A%200.68s%3B%20animation-delay%3A%20-0.5s%3B%20%7D%0A%20%20%20%20.b3%20%7B%20animation-duration%3A%200.5s%3B%20animation-delay%3A%20-0.3s%3B%20%7D%0A%20%20%20%20.b4%20%7B%20animation-duration%3A%200.74s%3B%20animation-delay%3A%20-0.1s%3B%20%7D%0A%20%20%20%20%40keyframes%20zia-bar%20%7B%20from%20%7B%20transform%3A%20scaleY%280.22%29%3B%20%7D%20to%20%7B%20transform%3A%20scaleY%281%29%3B%20%7D%20%7D%0A%20%20%20%20%40media%20%28prefers-reduced-motion%3A%20reduce%29%20%7B%0A%20%20%20%20%20%20rect%20%7B%20animation%3A%20none%3B%20%7D%0A%20%20%20%20%20%20.b1%20%7B%20transform%3A%20scaleY%280.5%29%3B%20%7D%20.b2%20%7B%20transform%3A%20scaleY%280.85%29%3B%20%7D%0A%20%20%20%20%20%20.b3%20%7B%20transform%3A%20scaleY%280.65%29%3B%20%7D%20.b4%20%7B%20transform%3A%20scaleY%280.4%29%3B%20%7D%0A%20%20%20%20%7D%0A%20%20%3C/style%3E%3Crect%20class%3D%22b1%22%20x%3D%221.6%22%20y%3D%222.5%22%20width%3D%222%22%20height%3D%2211%22%20rx%3D%221%22/%3E%3Crect%20class%3D%22b2%22%20x%3D%225.2%22%20y%3D%222.5%22%20width%3D%222%22%20height%3D%2211%22%20rx%3D%221%22/%3E%3Crect%20class%3D%22b3%22%20x%3D%228.8%22%20y%3D%222.5%22%20width%3D%222%22%20height%3D%2211%22%20rx%3D%221%22/%3E%3Crect%20class%3D%22b4%22%20x%3D%2212.4%22%20y%3D%222.5%22%20width%3D%222%22%20height%3D%2211%22%20rx%3D%221%22/%3E%3C/svg%3E")) !important;
+  }
+
+  .zen-media-card[muted] .zen-media-mute-button {
+    list-style-image: var(--zia-sound-muted, url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2016%2016%22%20fill%3D%22context-fill%22%3E%3Ccircle%20cx%3D%222.6%22%20cy%3D%228%22%20r%3D%221.1%22%20opacity%3D%220.85%22/%3E%3Ccircle%20cx%3D%226.2%22%20cy%3D%228%22%20r%3D%221.1%22%20opacity%3D%220.85%22/%3E%3Ccircle%20cx%3D%229.8%22%20cy%3D%228%22%20r%3D%221.1%22%20opacity%3D%220.85%22/%3E%3Ccircle%20cx%3D%2213.4%22%20cy%3D%228%22%20r%3D%221.1%22%20opacity%3D%220.85%22/%3E%3C/svg%3E")) !important;
+  }
+
+  .zen-media-mute-button > .toolbarbutton-icon {
+    -moz-context-properties: fill;
+    fill: currentColor !important;
+  }
+
+  .media-device-buttons {
+    grid-column: 3 / -1;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  /* with more than one card, the whole stack opens without the spring, height too */
+  &:hover:has(.zen-media-card ~ .zen-media-card) .zen-media-card:not([zen-reindexing]) {
+    transition:
+      transform 0.35s var(--zia-media-ease),
+      opacity 0.3s var(--zia-media-ease),
+      filter 0.3s var(--zia-media-ease),
+      height 0.3s var(--zia-media-ease),
+      background-color 0.3s var(--zia-media-ease) !important;
+  }
+
+  &:hover {
+    .zen-media-card {
+      height: var(--zia-media-card-height-open) !important;
+      /* the stack fans open without the spring, which bounced the top card; it
+         keeps the spring closing, and the card still springs as it grows */
+      transition:
+        transform 0.35s var(--zia-media-ease),
+        opacity 0.3s var(--zia-media-ease),
+        filter 0.3s var(--zia-media-ease),
+        height var(--zia-spring-time) var(--zia-spring),
+        background-color 0.3s var(--zia-media-ease) !important;
+
+      &[zen-reindexing] {
+        transition: none !important;
+      }
+
+      /* solid while open, as it then floats over the tabs (Zen keeps the
+         toolbar its closed height): the same shade, over the sidebar's colour */
+      background-color: var(--zia-media-solid, var(--zia-media-card-base)) !important;
+    }
+
+    .zen-media-progress-hbox {
+      height: 16px !important;
+      margin: 8px 0 0 !important;
+      opacity: 1 !important;
+      pointer-events: auto !important;
+    }
+
+    .zen-media-current-time,
+    .zen-media-duration {
+      max-width: 64px;
+      opacity: 1;
+    }
+
+    .zen-media-current-time {
+      margin-inline-end: 7px !important;
+    }
+
+    .zen-media-duration {
+      margin-inline-start: 7px !important;
+    }
+
+    .zen-media-progress-bar {
+      --progress-height: 6px;
+    }
+
+    :is(.zen-media-playpause-button, .zen-media-previoustrack-button, .zen-media-nexttrack-button, .zen-media-pip-button, .zen-media-close-button) {
+      max-height: 30px !important;
+      opacity: 1 !important;
+      translate: 0 0;
+      margin-top: 6px !important;
+      pointer-events: auto;
+    }
+  }
+
+  .toolbarbutton-1 {
+    margin-block: 0 !important;
+    margin-inline: 0 !important;
+    padding: 0 !important;
+    justify-self: center;
+    border-radius: calc(8px * var(--zia-squircle-grow)) !important;
+    corner-shape: var(--zia-squircle) !important;
+    color: color-mix(in srgb, currentColor 92%, transparent) !important;
+    fill: currentColor !important;
+    scale: 1 !important;
+
+    & > .toolbarbutton-icon {
+      width: 28px !important;
+      height: 28px !important;
+      padding: 6px !important;
+      border-radius: calc(8px * var(--zia-squircle-grow)) !important;
+      corner-shape: var(--zia-squircle) !important;
+      background-color: transparent !important;
+    }
+
+    &:hover > .toolbarbutton-icon {
+      background-color: var(--zen-toolbar-element-bg-hover, color-mix(in srgb, currentColor 12%, transparent)) !important;
+    }
+
+    &:active {
+      scale: 1 !important;
+    }
+  }
+
+  /* the buttons in Zia's icons (Tabler, as the rest of Zia) */
+  .zen-media-playpause-button {
+    list-style-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22context-fill%22%20d%3D%22M7.2%205.1v13.8c0%201%201.1%201.6%201.9%201.1l10.6-6.9c.7-.5.7-1.7%200-2.2L9.1%204c-.8-.5-1.9.1-1.9%201.1z%22/%3E%3C/svg%3E") !important;
+  }
+
+  .zen-media-card.playing .zen-media-playpause-button {
+    list-style-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20fill%3D%22context-fill%22%3E%3Crect%20x%3D%225.6%22%20y%3D%224%22%20width%3D%224.6%22%20height%3D%2216%22%20rx%3D%221.5%22/%3E%3Crect%20x%3D%2213.8%22%20y%3D%224%22%20width%3D%224.6%22%20height%3D%2216%22%20rx%3D%221.5%22/%3E%3C/g%3E%3C/svg%3E") !important;
+  }
+
+  .zen-media-previoustrack-button {
+    list-style-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20fill%3D%22context-fill%22%3E%3Cpath%20d%3D%22M11.2%206.3v11.4c0%20.9-1%201.4-1.7.9L2.3%2013c-.6-.5-.6-1.5%200-2l7.2-5.6c.7-.5%201.7%200%201.7.9z%22/%3E%3Cpath%20d%3D%22M21.7%206.3v11.4c0%20.9-1%201.4-1.7.9L12.8%2013c-.6-.5-.6-1.5%200-2L20%205.4c.7-.5%201.7%200%201.7.9z%22/%3E%3C/g%3E%3C/svg%3E") !important;
+  }
+
+  .zen-media-nexttrack-button {
+    list-style-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20fill%3D%22context-fill%22%20transform%3D%22translate%2824%200%29%20scale%28-1%201%29%22%3E%3Cpath%20d%3D%22M11.2%206.3v11.4c0%20.9-1%201.4-1.7.9L2.3%2013c-.6-.5-.6-1.5%200-2l7.2-5.6c.7-.5%201.7%200%201.7.9z%22/%3E%3Cpath%20d%3D%22M21.7%206.3v11.4c0%20.9-1%201.4-1.7.9L12.8%2013c-.6-.5-.6-1.5%200-2L20%205.4c.7-.5%201.7%200%201.7.9z%22/%3E%3C/g%3E%3C/svg%3E") !important;
+  }
+
+  .zen-media-pip-button {
+    list-style-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22context-fill%22%20stroke-opacity%3D%22context-fill-opacity%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M11%2019h-6a2%202%200%200%201%20-2%20-2v-10a2%202%200%200%201%202%20-2h14a2%202%200%200%201%202%202v4%22/%3E%3Cpath%20d%3D%22M14%2015a1%201%200%200%201%201%20-1h5a1%201%200%200%201%201%201v3a1%201%200%200%201%20-1%201h-5a1%201%200%200%201%20-1%20-1l0%20-3%22/%3E%3C/svg%3E") !important;
+  }
+
+  .zen-media-close-button {
+    list-style-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22context-fill%22%20stroke-opacity%3D%22context-fill-opacity%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M18%206l-12%2012%22/%3E%3Cpath%20d%3D%22M6%206l12%2012%22/%3E%3C/svg%3E") !important;
+  }
+
+  :is(.zen-media-playpause-button, .zen-media-previoustrack-button, .zen-media-nexttrack-button, .zen-media-pip-button, .zen-media-close-button) > .toolbarbutton-icon {
+    -moz-context-properties: fill, fill-opacity, stroke, stroke-opacity;
+    fill: currentColor !important;
+    fill-opacity: 1 !important;
+  }
+
+  .zen-media-playpause-button > .toolbarbutton-icon {
+    color: color-mix(in srgb, currentColor 92%, transparent) !important;
+    fill: color-mix(in srgb, currentColor 92%, transparent) !important;
+  }
+
+  .zen-media-card[media-sharing] .media-device-buttons {
+    display: flex !important;
+  }
+}
+
+/* not while the front card fades away: the one behind showed almost empty until it took its place */
+#zen-media-controls-toolbar:not(:hover):has(.zen-media-card[stacked-behind]):not(:has(.zen-media-card:not([stacked-behind]):is([zen-hiding], [zen-removing]))) .zen-media-card[stacked-behind] {
+  mask: linear-gradient(
+    #000 0 calc(var(--zen-media-stack-peek, 8px) * var(--zen-media-card-peek-level, 1) / (1 - 0.04 * var(--zen-media-card-peek-level, 1))),
+    transparent 0
+  );
+
+  & .zen-media-main-vbox {
+    opacity: 0 !important;
+  }
+}
